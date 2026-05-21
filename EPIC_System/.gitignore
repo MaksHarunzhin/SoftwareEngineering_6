@@ -1,0 +1,7 @@
+build*/
+.cache/
+.ccache/
+.vscode/
+!.vscode/c_cpp_properties.json
+!.vscode/cmake-variants.yaml
+!.vscode/README.md

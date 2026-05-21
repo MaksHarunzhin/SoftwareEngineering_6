@@ -1,0 +1,636 @@
+openapi: 3.0.3
+info:
+  title: Epic Medical System API
+  description: API медицинской информационной системы для управления пользователями, пациентами и медицинскими записями.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Auth
+    description: Регистрация, вход и выход из системы
+  - name: Users
+    description: Поиск пользователей (врачей, медсестёр, администраторов)
+  - name: Patients
+    description: Управление пациентами
+  - name: Records
+    description: Управление медицинскими записями
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: "Токен, полученный через /api/v1/auth/login"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Something went wrong"
+
+    # --- Auth ---
+    RegisterRequest:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          example: "dr.ivanov"
+        password:
+          type: string
+          example: "secret123"
+        first_name:
+          type: string
+          example: "Ivan"
+        last_name:
+          type: string
+          example: "Ivanov"
+        role:
+          type: string
+          enum: [doctor, nurse, admin]
+          default: doctor
+
+    RegisterResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        login:
+          type: string
+          example: "dr.ivanov"
+
+    LoginRequest:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          example: "dr.ivanov"
+        password:
+          type: string
+          example: "secret123"
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: "a1b2c3d4e5f6..."
+        user_id:
+          type: integer
+          example: 1
+        role:
+          type: string
+          example: "doctor"
+
+    LogoutResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Logged out"
+
+    # --- Users ---
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        login:
+          type: string
+          example: "dr.ivanov"
+        first_name:
+          type: string
+          example: "Ivan"
+        last_name:
+          type: string
+          example: "Ivanov"
+        role:
+          type: string
+          enum: [doctor, nurse, admin]
+          example: "doctor"
+
+    # --- Patients ---
+    PatientRequest:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        first_name:
+          type: string
+          example: "Petr"
+        last_name:
+          type: string
+          example: "Petrov"
+        middle_name:
+          type: string
+          example: "Sergeevich"
+        birth_date:
+          type: string
+          example: "1990-05-15"
+        policy_number:
+          type: string
+          example: "1234567890123456"
+        phone:
+          type: string
+          example: "+79001234567"
+
+    Patient:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        first_name:
+          type: string
+          example: "Petr"
+        last_name:
+          type: string
+          example: "Petrov"
+        middle_name:
+          type: string
+          example: "Sergeevich"
+        birth_date:
+          type: string
+          example: "1990-05-15"
+        policy_number:
+          type: string
+          example: "1234567890123456"
+        phone:
+          type: string
+          example: "+79001234567"
+
+    # --- Records ---
+    RecordRequest:
+      type: object
+      required: [patient_id, diagnosis]
+      properties:
+        patient_id:
+          type: integer
+          example: 1
+        date:
+          type: string
+          example: "2026-03-25"
+        diagnosis:
+          type: string
+          example: "ОРВИ"
+        treatment:
+          type: string
+          example: "Постельный режим, обильное питьё"
+        notes:
+          type: string
+          example: "Повторный приём через 5 дней"
+
+    PatientRecordRequest:
+      type: object
+      required: [diagnosis]
+      properties:
+        date:
+          type: string
+          example: "2026-03-25"
+        diagnosis:
+          type: string
+          example: "ОРВИ"
+        treatment:
+          type: string
+          example: "Постельный режим, обильное питьё"
+        notes:
+          type: string
+          example: "Повторный приём через 5 дней"
+
+    MedicalRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        patient_id:
+          type: integer
+          example: 1
+        doctor_id:
+          type: integer
+          example: 1
+        date:
+          type: string
+          example: "2026-03-25"
+        diagnosis:
+          type: string
+          example: "ОРВИ"
+        treatment:
+          type: string
+          example: "Постельный режим, обильное питьё"
+        notes:
+          type: string
+          example: "Повторный приём через 5 дней"
+
+paths:
+  # ==================== Auth ====================
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация нового пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Не указаны login или password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Пользователь с таким логином уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Вход в систему
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успешная авторизация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Неверный логин или пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Выход из системы
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Токен инвалидирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+
+  # ==================== Users ====================
+  /api/v1/users:
+    get:
+      tags: [Users]
+      summary: Поиск пользователей
+      description: Поиск по логину (параметр `login`) или по маске имени/фамилии (параметр `name`). Необходимо указать хотя бы один параметр.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: login
+          in: query
+          description: Точный логин пользователя
+          schema:
+            type: string
+        - name: name
+          in: query
+          description: Подстрока для поиска по имени и фамилии (регистронезависимый)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: |
+            При поиске по `login` — объект пользователя.
+            При поиске по `name` — массив пользователей.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/User'
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+        '400':
+          description: Не указан ни login, ни name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Пользователь не найден (при поиске по login)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ==================== Patients ====================
+  /api/v1/patients:
+    get:
+      tags: [Patients]
+      summary: Поиск пациентов по ФИО
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Подстрока для поиска по ФИО (регистронезависимый)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Массив найденных пациентов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Patient'
+        '400':
+          description: Не указан параметр name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags: [Patients]
+      summary: Регистрация нового пациента
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientRequest'
+      responses:
+        '201':
+          description: Пациент создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '400':
+          description: Не указаны first_name или last_name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/patients/{id}:
+    get:
+      tags: [Patients]
+      summary: Получение пациента по ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Данные пациента
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Пациент не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ==================== Records ====================
+  /api/v1/records:
+    get:
+      tags: [Records]
+      summary: Получение записей пациента
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: patient_id
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: ID пациента
+      responses:
+        '200':
+          description: Массив медицинских записей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MedicalRecord'
+        '400':
+          description: Не указан patient_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags: [Records]
+      summary: Создание медицинской записи
+      description: Поле doctor_id заполняется автоматически из токена авторизации.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalRecord'
+        '400':
+          description: Не указаны patient_id или diagnosis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Пациент не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/records/{id}:
+    get:
+      tags: [Records]
+      summary: Получение записи по ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Медицинская запись
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalRecord'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Запись не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/patients/{id}/records:
+    get:
+      tags: [Records]
+      summary: Получение всех записей пациента
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID пациента
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Массив медицинских записей пациента
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MedicalRecord'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Пациент не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags: [Records]
+      summary: Добавление записи к пациенту
+      description: Поля patient_id и doctor_id заполняются автоматически (из URL и токена).
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID пациента
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientRecordRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedicalRecord'
+        '400':
+          description: Не указан diagnosis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Пациент не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

@@ -1,0 +1,133 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: epic_db
+      POSTGRES_USER: epic_user
+      POSTGRES_PASSWORD: epic_pass
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./data.sql:/docker-entrypoint-initdb.d/02_data.sql
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epic_user -d epic_db"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  epic-system:
+    build: .
+    privileged: true
+    ports:
+      - "8080:8080"
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-sentinel:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: epic_db
+      DB_USER: epic_user
+      DB_PASSWORD: epic_pass
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SECDIST_CONFIG: >-
+        {
+          "redis_settings": {
+            "epic-cache": {
+              "password": "",
+              "sentinels": [{"host": "redis-sentinel", "port": 26379}],
+              "shards": [{"name": "mymaster"}]
+            }
+          }
+        }
+
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpass
+    volumes:
+      - ./mongo-api/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+      - mongodata:/data/db
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+
+  mongo-api:
+    build: ./mongo-api
+    ports:
+      - "3000:3000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGO_URL: "mongodb://epic_user:epic_pass@mongodb:27017/epic_db?authSource=epic_db"
+      PORT: 3000
+    restart: on-failure
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  redis-sentinel:
+    image: redis:7-alpine
+    command: redis-sentinel /etc/redis/sentinel.conf
+    volumes:
+      - ./redis-sentinel.conf:/etc/redis/sentinel.conf
+    ports:
+      - "26379:26379"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./openapi.yaml:/tmp/openapi.yaml:ro
+    environment:
+      SWAGGER_JSON: /tmp/openapi.yaml
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: epic_user
+      RABBITMQ_DEFAULT_PASS: epic_pass
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 15
+
+volumes:
+  pgdata:
+  mongodata:
+  rabbitmqdata:

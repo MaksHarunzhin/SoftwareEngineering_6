@@ -1,0 +1,9 @@
+worker-threads: 4
+worker-fs-threads: 2
+logger-level: info
+
+is_testing: false
+
+server-port: 8080
+
+db-connection: 'host=postgres port=5432 dbname=epic_db user=epic_user password=epic_pass'
